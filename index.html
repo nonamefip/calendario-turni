@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="it"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendario Turni</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f4f2ed; --surface: #ffffff; --surface2: #f0ede6;
+  --border: rgba(0,0,0,0.09); --border2: rgba(0,0,0,0.15);
+  --text: #1a1a1a; --text2: #6b6b6b; --text3: #999;
+  --accent: #2c4a72; --radius: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+.app { max-width: 980px; margin: 0 auto; padding: 2rem 1rem; }
+
+/* Header */
+.top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 8px; }
+.app-title { font-size: 13px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text2); }
+.top-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.save-btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 8px 18px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
+.save-btn:hover { opacity: 0.85; }
+.view-btn { background: var(--surface); border: 0.5px solid var(--border2); border-radius: 8px; padding: 8px 14px; font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; color: var(--text2); transition: background 0.1s; }
+.view-btn:hover, .view-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+/* Sync status */
+.sync-status {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--text3); padding: 4px 10px;
+  background: var(--surface); border: 0.5px solid var(--border); border-radius: 20px;
+}
+.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #ccc; flex-shrink: 0; transition: background 0.3s; }
+.sync-dot.ok { background: #27ae60; }
+.sync-dot.saving { background: #f39c12; animation: pulse 0.8s infinite; }
+.sync-dot.error { background: #e74c3c; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* Setup banner */
+.setup-banner {
+  background: #fff8e1; border: 1px solid #ffe082; border-radius: var(--radius);
+  padding: 16px 20px; margin-bottom: 1.5rem; display: flex; align-items: flex-start; gap: 12px;
+}
+.setup-banner.hidden { display: none; }
+.setup-icon { font-size: 20px; flex-shrink: 0; }
+.setup-text { flex: 1; }
+.setup-text strong { font-size: 13px; display: block; margin-bottom: 4px; }
+.setup-text p { font-size: 12px; color: var(--text2); line-height: 1.5; }
+.setup-inputs { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.setup-input { flex: 1; min-width: 180px; border: 0.5px solid var(--border2); border-radius: 6px; padding: 7px 10px; font-family: 'DM Mono', monospace; font-size: 11px; background: #fff; color: var(--text); }
+.setup-save-btn { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 7px 14px; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.setup-save-btn:hover { opacity: 0.85; }
+
+/* Nav */
+.nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+.nav-btn { background: var(--surface); border: 0.5px solid var(--border2); border-radius: 8px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; color: var(--text2); }
+.nav-btn:hover { background: var(--surface2); }
+.month-label { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+
+/* Stats */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 1.25rem; }
+.stat { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+.stat-n { font-family: 'DM Mono', monospace; font-size: 24px; font-weight: 500; }
+.stat-l { font-size: 11px; color: var(--text2); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Calendar */
+.cal-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.dow-row { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 0.5px solid var(--border); }
+.dow { text-align: center; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); padding: 10px 4px; }
+.dow.we { color: #c0392b; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.day { min-height: 88px; border-right: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); padding: 5px; cursor: pointer; transition: filter 0.1s; position: relative; display: flex; flex-direction: column; }
+.day:hover { filter: brightness(0.95); }
+.day:nth-child(7n) { border-right: none; }
+.day.empty { background: var(--surface2); cursor: default; }
+.day.empty:hover { filter: none; }
+.day-num { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; margin-bottom: 3px; display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.today-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; }
+.day-tags { display: flex; flex-direction: column; gap: 2px; }
+.shift-tag { font-size: 9.5px; font-weight: 500; border-radius: 4px; padding: 2px 5px; line-height: 1.4; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Breakdown */
+.breakdown { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px; margin-top: 1rem; }
+.breakdown-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 12px; }
+.breakdown-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.breakdown-item { border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; border: 0.5px solid rgba(0,0,0,0.1); }
+.breakdown-label { font-size: 11px; font-weight: 500; }
+.breakdown-count { font-family: 'DM Mono', monospace; font-size: 16px; font-weight: 600; }
+
+/* Annual view */
+.annual-wrap { display: none; }
+.annual-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1rem; }
+.mini-month { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.mini-month-title { text-align: center; font-size: 12px; font-weight: 600; padding: 8px; background: var(--surface2); border-bottom: 0.5px solid var(--border); }
+.mini-dow-row { display: grid; grid-template-columns: repeat(7, 1fr); }
+.mini-dow { text-align: center; font-size: 8px; font-weight: 500; text-transform: uppercase; color: var(--text3); padding: 4px 2px; }
+.mini-dow.we { color: #c0392b; }
+.mini-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.mini-day { min-height: 18px; border-right: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; font-size: 7px; }
+.mini-day:nth-child(7n) { border-right: none; }
+.mini-day.empty { background: var(--surface2); }
+.mini-today { outline: 1.5px solid var(--accent); outline-offset: -1px; border-radius: 2px; }
+.annual-stats { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 1rem; }
+.annual-stats-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 12px; }
+.annual-breakdown-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+
+/* Legend */
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1.25rem; }
+.leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+.leg-dot { width: 10px; height: 10px; border-radius: 3px; border: 0.5px solid rgba(0,0,0,0.12); }
+
+/* Pattern bar */
+.pattern-bar { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-top: 1rem; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pattern-label { font-size: 12px; color: var(--text2); font-weight: 500; white-space: nowrap; }
+.pattern-input { flex: 1; min-width: 200px; border: 0.5px solid var(--border2); border-radius: 6px; padding: 6px 10px; font-family: 'DM Mono', monospace; font-size: 12px; background: var(--surface2); color: var(--text); }
+.pattern-btn { background: none; border: 0.5px solid var(--border2); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--text2); white-space: nowrap; }
+.pattern-btn:hover { background: var(--surface2); }
+
+/* Modal */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.modal { background: var(--surface); border-radius: 14px; border: 0.5px solid var(--border2); padding: 1.5rem; width: 360px; max-width: 95vw; box-shadow: 0 20px 60px rgba(0,0,0,0.2); max-height: 92vh; overflow-y: auto; }
+.modal-title { font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+.modal-subtitle { font-size: 11px; color: var(--text3); margin-bottom: 14px; }
+.modal-section { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin: 14px 0 8px; }
+.current-entries { display: flex; flex-direction: column; gap: 5px; margin-bottom: 4px; }
+.entry-row { display: flex; align-items: center; gap: 6px; border-radius: 8px; padding: 7px 10px; border: 0.5px solid rgba(0,0,0,0.12); }
+.entry-num { font-family: 'DM Mono', monospace; font-size: 10px; opacity: 0.6; width: 14px; flex-shrink: 0; }
+.entry-label { flex: 1; font-size: 12px; font-weight: 500; }
+.entry-del { width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(0,0,0,0.12); color: inherit; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: 0.7; transition: opacity 0.1s; }
+.entry-del:hover { opacity: 1; background: rgba(0,0,0,0.22); }
+.no-entries { font-size: 12px; color: var(--text3); padding: 6px 0; }
+.shift-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.shift-opt { border: 2px solid transparent; border-radius: 8px; padding: 7px 10px; cursor: pointer; font-size: 11.5px; font-weight: 500; transition: border-color 0.1s, transform 0.07s; text-align: left; }
+.shift-opt:hover { transform: scale(1.03); border-color: rgba(0,0,0,0.3) !important; }
+.shift-opt.disabled { opacity: 0.35; cursor: not-allowed; }
+.shift-opt.disabled:hover { transform: none; border-color: transparent !important; }
+.modal-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+.modal-row:last-of-type { border-bottom: none; }
+.modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+.btn-close { flex: 1; background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; }
+.btn-close:hover { opacity: 0.88; }
+.btn-cancel { flex: 1; background: none; border: 0.5px solid var(--border2); border-radius: 8px; padding: 10px; font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; color: var(--text2); }
+.btn-cancel:hover { background: var(--surface2); }
+
+/* Toast */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); border-radius: 8px; padding: 10px 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; white-space: nowrap; }
+.toast.show { opacity: 1; }
+
+@media(max-width:700px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .day{min-height:64px}
+  .shift-tag{font-size:8.5px}
+  .annual-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:450px){ .annual-grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SETUP BANNER -->
+  <div class="setup-banner" id="setup-banner">
+    <div class="setup-icon">⚙️</div>
+    <div class="setup-text">
+      <strong>Configurazione cloud necessaria</strong>
+      <p>Inserisci il tuo <b>BIN ID</b> e la tua <b>API Key</b> di JSONBin per attivare la sincronizzazione. Trovi entrambi su <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> dopo aver creato un account gratuito. Fai riferimento alla guida allegata.</p>
+      <div class="setup-inputs">
+        <input class="setup-input" id="input-bin-id" placeholder="BIN ID  (es: 6628a1...)" />
+        <input class="setup-input" id="input-api-key" placeholder="API Key  (es: $2b$10$...)" />
+        <button class="setup-save-btn" onclick="saveConfig()">Salva e connetti</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="app-title">📅 Calendario Turni</div>
+    <div class="top-right">
+      <div class="sync-status" id="sync-status">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-label">Non configurato</span>
+      </div>
+      <button class="view-btn active" id="btn-month" onclick="switchView('month')">Mese</button>
+      <button class="view-btn" id="btn-year" onclick="switchView('year')">Anno</button>
+    </div>
+  </div>
+
+  <!-- MONTHLY VIEW -->
+  <div id="monthly-wrap">
+    <div class="nav">
+      <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+      <span class="month-label" id="month-label"></span>
+      <button class="nav-btn" onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="cal-wrap">
+      <div class="dow-row">
+        <div class="dow">Lun</div><div class="dow">Mar</div><div class="dow">Mer</div>
+        <div class="dow">Gio</div><div class="dow">Ven</div>
+        <div class="dow we">Sab</div><div class="dow we">Dom</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div class="breakdown">
+      <div class="breakdown-title">Dettaglio mese</div>
+      <div class="breakdown-grid" id="breakdown-grid"></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="pattern-bar">
+      <span class="pattern-label">🔄 Ripeti pattern:</span>
+      <input class="pattern-input" id="pattern-input" placeholder="es: ordinario,rientro,ordinario,riposo,riposo">
+      <button class="pattern-btn" onclick="applyPattern()">Applica al mese</button>
+      <button class="pattern-btn" onclick="applyPatternYear()">Applica all'anno</button>
+    </div>
+  </div>
+
+  <!-- ANNUAL VIEW -->
+  <div class="annual-wrap" id="annual-wrap">
+    <div class="nav">
+      <button class="nav-btn" onclick="changeYear(-1)">‹</button>
+      <span class="month-label" id="year-label"></span>
+      <button class="nav-btn" onclick="changeYear(1)">›</button>
+    </div>
+    <div class="annual-stats">
+      <div class="annual-stats-title">Riepilogo annuale</div>
+      <div class="annual-breakdown-grid" id="annual-breakdown-grid"></div>
+    </div>
+    <div class="annual-grid" id="annual-grid"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-bg" id="modal" style="display:none">
+  <div class="modal">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-subtitle" id="modal-subtitle"></div>
+    <div class="modal-section">Voci del giorno</div>
+    <div class="current-entries" id="current-entries"></div>
+    <div class="modal-section" id="add-section-label">Aggiungi voce</div>
+    <div class="shift-grid" id="shift-grid"></div>
+    <div style="margin-top:12px">
+      <div class="modal-row"><span style="color:var(--text2);font-size:12px">Orario selezionato</span><span id="modal-time" style="font-size:12px;font-family:'DM Mono',monospace">—</span></div>
+      <div class="modal-row"><span style="color:var(--text2);font-size:12px">Ore</span><span id="modal-hours" style="font-size:12px;font-family:'DM Mono',monospace">—</span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Chiudi</button>
+      <button class="btn-close" onclick="closeModal()">Fine ✓</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG (viene salvata nel browser, non nel file) ──────────
+const CFG_KEY = 'calturni_cfg';
+let BIN_ID = '';
+let API_KEY = '';
+
+function loadConfig() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+    BIN_ID = c.binId || '';
+    API_KEY = c.apiKey || '';
+  } catch(e) {}
+}
+function saveConfig() {
+  BIN_ID = document.getElementById('input-bin-id').value.trim();
+  API_KEY = document.getElementById('input-api-key').value.trim();
+  if (!BIN_ID || !API_KEY) { showToast('Inserisci BIN ID e API Key'); return; }
+  localStorage.setItem(CFG_KEY, JSON.stringify({ binId: BIN_ID, apiKey: API_KEY }));
+  document.getElementById('setup-banner').classList.add('hidden');
+  setSyncStatus('loading', 'Connessione...');
+  loadFromCloud();
+}
+
+// ── SYNC STATUS ───────────────────────────────────────────────
+function setSyncStatus(state, label) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot' + (state === 'ok' ? ' ok' : state === 'saving' ? ' saving' : state === 'error' ? ' error' : '');
+  lbl.textContent = label;
+}
+
+// ── SHIFTS ────────────────────────────────────────────────────
+const SHIFTS = {
+  ordinario: {label:"Ordinario",       bg:"#eef2f7",text:"#2c4a72",hours:6,  time:"08:00–14:00"},
+  rientro:   {label:"Rientro",         bg:"#dce6f5",text:"#1a3a5c",hours:8,  time:"08:00–14:00 / 14:30–17:30"},
+  riposo:    {label:"Riposo",          bg:"#c8e6c9",text:"#1b5e20",hours:0,  time:"—"},
+  festivo:   {label:"Festivo",         bg:"#2ecc71",text:"#fff",   hours:0,  time:"—"},
+  congedo:   {label:"Congedo Ord.",    bg:"#27ae60",text:"#fff",   hours:0,  time:"—"},
+  straord1:  {label:"1 Straordinario", bg:"#fff176",text:"#7a5200",hours:8,  time:"08:00–17:00"},
+  straord2:  {label:"2 Straordinario", bg:"#ffb74d",text:"#6b2e00",hours:10, time:"08:00–17:30"},
+  straord3:  {label:"3 Straordinario", bg:"#ff8a65",text:"#5d1a00",hours:7,  time:"14:30–17:30"},
+  straord4:  {label:"4 Straordinario", bg:"#ef5350",text:"#fff",   hours:4,  time:"14:30–18:30"},
+  festa:     {label:"Festa Polizia",   bg:"#1e88e5",text:"#fff",   hours:0,  time:"—"},
+  tribunale: {label:"Tribunale",       bg:"#81d4fa",text:"#01579b",hours:6,  time:"08:00–14:00"},
+  permesso:  {label:"Permesso Legge",  bg:"#ff8c42",text:"#fff",   hours:0,  time:"—"},
+  permSind:  {label:"Permesso Sind.",  bg:"#a0522d",text:"#fff",   hours:0,  time:"—"},
+  aggProf:   {label:"Agg. Prof.",      bg:"#f8bbd0",text:"#880e4f",hours:6,  time:"08:00–14:00"},
+  aggregaz:  {label:"Aggregazione",    bg:"#b2ebf2",text:"#006064",hours:6,  time:"08:00–14:00"},
+  viaggio:   {label:"Viaggio",         bg:"#d7ccc8",text:"#4e342e",hours:0,  time:"—"},
+  csVisite:  {label:"CS Visite",       bg:"#ce93d8",text:"#4a148c",hours:0,  time:"—"},
+  marniga:   {label:"Marniga",         bg:"#e1bee7",text:"#6a1b9a",hours:6,  time:"08:00–14:00"},
+  recRiposo: {label:"Recupero Riposo", bg:"#a5d6a7",text:"#1b5e20",hours:0,  time:"—"},
+  none:      {label:"— Nessuno —",     bg:"#f0ede6",text:"#999",   hours:0,  time:"—"}
+};
+
+const MONTHS = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+const MAX_ENTRIES = 5;
+
+let shiftData = {"2026-1":{"1":["riposo"],"2":["riposo"],"3":["riposo"],"4":["riposo"],"5":["ordinario"],"6":["festivo"],"7":["rientro"],"8":["ordinario"],"9":["ordinario","straord2"],"10":["rientro"],"11":["riposo"],"12":["ordinario"],"13":["ordinario"],"14":["rientro"],"15":["rientro","straord2"],"16":["rientro"],"17":["riposo"],"18":["riposo"],"19":["ordinario"],"20":["rientro"],"21":["ordinario"],"22":["ordinario","straord2"],"23":["rientro"],"24":["riposo"],"25":["riposo"],"26":["ordinario"],"27":["rientro"],"28":["ordinario"],"29":["rientro"],"30":["ordinario"],"31":["riposo"]},"2026-2":{"1":["riposo"],"2":["ordinario"],"3":["rientro"],"4":["ordinario"],"5":["ordinario","straord2"],"6":["rientro"],"7":["riposo"],"8":["riposo"],"9":["ordinario"],"10":["rientro"],"11":["ordinario"],"12":["rientro","straord2"],"13":["rientro"],"14":["riposo"],"15":["riposo"],"16":["ordinario"],"17":["rientro"],"18":["ordinario"],"19":["ordinario","straord2"],"20":["rientro"],"21":["riposo"],"22":["riposo"],"23":["ordinario"],"24":["rientro"],"25":["ordinario"],"26":["rientro"],"27":["riposo"],"28":["riposo"]},"2026-3":{"1":["festivo"],"2":["ordinario"],"3":["rientro"],"4":["ordinario"],"5":["ordinario","straord2"],"6":["rientro"],"7":["riposo"],"8":["riposo"],"9":["ordinario"],"10":["rientro"],"11":["ordinario"],"12":["rientro","straord2"],"13":["rientro"],"14":["riposo"],"15":["riposo"],"16":["ordinario"],"17":["rientro"],"18":["ordinario"],"19":["ordinario","straord2"],"20":["rientro"],"21":["riposo"],"22":["riposo"],"23":["ordinario"],"24":["rientro"],"25":["ordinario"],"26":["rientro"],"27":["riposo"],"28":["riposo"],"29":["ordinario"],"30":["rientro"],"31":["ordinario"]},"2026-4":{"1":["ordinario"],"2":["rientro","straord1"],"3":["ordinario","straord2"],"4":["riposo"],"5":["congedo"],"6":["festivo"],"7":["congedo"],"8":["rientro"],"9":["festa","straord2"],"10":["festa","straord2"],"11":["riposo"],"12":["riposo"],"13":["ordinario"],"14":["rientro"],"15":["ordinario"],"16":["rientro"],"17":["ordinario"],"18":["riposo"],"19":["riposo"],"20":["ordinario"],"21":["permesso"],"22":["ordinario"],"23":["rientro"],"24":["ordinario"],"25":["festivo"],"26":["riposo"],"27":["ordinario"],"28":["rientro"],"29":["ordinario"],"30":["congedo"]},"2026-5":{"1":["festivo"],"2":["riposo"],"3":["riposo"],"4":["ordinario"],"5":["rientro"],"6":["ordinario"],"7":["rientro"],"8":["ordinario"],"9":["riposo"],"10":["riposo"],"11":["ordinario"],"12":["rientro"],"13":["ordinario"],"14":["rientro"],"15":["ordinario"],"16":["riposo"],"17":["riposo"],"18":["ordinario"],"19":["rientro"],"20":["ordinario"],"21":["rientro"],"22":["ordinario"],"23":["riposo"],"24":["riposo"],"25":["ordinario"],"26":["rientro"],"27":["ordinario"],"28":["rientro"],"29":["ordinario"],"30":["riposo"],"31":["riposo"]},"2026-6":{"1":["festivo"],"2":["ordinario"],"3":["rientro"],"4":["ordinario"],"5":["rientro"],"6":["riposo"],"7":["riposo"],"8":["ordinario"],"9":["rientro"],"10":["ordinario"],"11":["rientro"],"12":["ordinario"],"13":["riposo"],"14":["riposo"],"15":["ordinario"],"16":["rientro"],"17":["ordinario"],"18":["rientro"],"19":["ordinario"],"20":["riposo"],"21":["riposo"],"22":["ordinario"],"23":["rientro"],"24":["ordinario"],"25":["rientro"],"26":["ordinario"],"27":["riposo"],"28":["riposo"],"29":["ordinario"],"30":["rientro"]},"2026-7":{"1":["ordinario"],"2":["rientro"],"3":["ordinario"],"4":["riposo"],"5":["riposo"],"6":["ordinario"],"7":["rientro"],"8":["ordinario"],"9":["ordinario","straord2"],"10":["rientro"],"11":["riposo"],"12":["riposo"],"13":["ordinario"],"14":["rientro"],"15":["ordinario"],"16":["rientro"],"17":["ordinario"],"18":["riposo"],"19":["riposo"],"20":["ordinario"],"21":["rientro"],"22":["ordinario"],"23":["ordinario","straord2"],"24":["rientro"],"25":["riposo"],"26":["riposo"],"27":["ordinario"],"28":["rientro"],"29":["ordinario"],"30":["rientro"],"31":["ordinario"]},"2026-8":{"1":["riposo"],"2":["riposo"],"3":["ordinario"],"4":["rientro"],"5":["ordinario"],"6":["rientro"],"7":["ordinario"],"8":["riposo"],"9":["riposo"],"10":["ordinario"],"11":["rientro"],"12":["ordinario"],"13":["rientro"],"14":["ordinario"],"15":["festivo"],"16":["riposo"],"17":["ordinario"],"18":["rientro"],"19":["ordinario"],"20":["rientro"],"21":["ordinario"],"22":["riposo"],"23":["riposo"],"24":["ordinario"],"25":["rientro"],"26":["ordinario"],"27":["rientro"],"28":["ordinario"],"29":["riposo"],"30":["riposo"],"31":["ordinario"]},"2026-9":{"1":["rientro"],"2":["ordinario"],"3":["rientro"],"4":["ordinario"],"5":["riposo"],"6":["riposo"],"7":["ordinario"],"8":["rientro"],"9":["ordinario"],"10":["rientro"],"11":["ordinario"],"12":["riposo"],"13":["riposo"],"14":["ordinario"],"15":["rientro"],"16":["ordinario"],"17":["rientro"],"18":["ordinario"],"19":["riposo"],"20":["riposo"],"21":["ordinario"],"22":["rientro"],"23":["ordinario"],"24":["rientro"],"25":["ordinario"],"26":["riposo"],"27":["riposo"],"28":["ordinario"],"29":["rientro"],"30":["ordinario"]},"2026-10":{"1":["rientro"],"2":["riposo"],"3":["riposo"],"4":["riposo"],"5":["ordinario"],"6":["rientro"],"7":["ordinario"],"8":["rientro"],"9":["ordinario"],"10":["riposo"],"11":["riposo"],"12":["ordinario"],"13":["rientro"],"14":["ordinario"],"15":["rientro"],"16":["ordinario"],"17":["riposo"],"18":["riposo"],"19":["ordinario"],"20":["rientro"],"21":["ordinario"],"22":["ordinario","straord2"],"23":["rientro"],"24":["riposo"],"25":["riposo"],"26":["ordinario"],"27":["rientro"],"28":["ordinario"],"29":["rientro"],"30":["ordinario"],"31":["riposo"]},"2026-11":{"1":["festivo"],"2":["ordinario"],"3":["rientro"],"4":["ordinario"],"5":["ordinario","straord2"],"6":["rientro"],"7":["riposo"],"8":["riposo"],"9":["ordinario"],"10":["rientro"],"11":["ordinario"],"12":["rientro"],"13":["ordinario"],"14":["riposo"],"15":["riposo"],"16":["ordinario"],"17":["rientro"],"18":["ordinario"],"19":["ordinario","straord2"],"20":["rientro"],"21":["riposo"],"22":["riposo"],"23":["ordinario"],"24":["rientro"],"25":["ordinario"],"26":["rientro"],"27":["ordinario"],"28":["riposo"],"29":["riposo"],"30":["ordinario"]},"2026-12":{"1":["rientro"],"2":["ordinario"],"3":["rientro"],"4":["ordinario"],"5":["riposo"],"6":["festivo"],"7":["festivo"],"8":["ordinario"],"9":["rientro"],"10":["ordinario"],"11":["rientro"],"12":["ordinario"],"13":["riposo"],"14":["riposo"],"15":["ordinario"],"16":["rientro"],"17":["ordinario"],"18":["rientro"],"19":["ordinario"],"20":["riposo"],"21":["riposo"],"22":["ordinario"],"23":["rientro"],"24":["ordinario"],"25":["festivo"],"26":["riposo"],"27":["riposo"],"28":["ordinario"],"29":["rientro"],"30":["ordinario"],"31":["rientro"]}};
+
+let cur = { y: 2026, m: new Date().getMonth() + 1 };
+cur.m = Math.min(12, Math.max(1, cur.m));
+let currentView = 'month';
+let modalDay = null;
+let saveTimer = null;
+
+// ── CLOUD SYNC ────────────────────────────────────────────────
+async function loadFromCloud() {
+  if (!BIN_ID || !API_KEY) return;
+  setSyncStatus('saving', 'Caricamento...');
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: { 'X-Master-Key': API_KEY }
+    });
+    if (!res.ok) throw new Error('Errore ' + res.status);
+    const json = await res.json();
+    if (json.record && typeof json.record === 'object') {
+      shiftData = json.record;
+    }
+    setSyncStatus('ok', 'Sincronizzato');
+    render();
+  } catch(e) {
+    setSyncStatus('error', 'Errore connessione');
+    showToast('⚠️ Cloud non raggiungibile, lavoro offline');
+    render();
+  }
+}
+
+async function saveToCloud() {
+  if (!BIN_ID || !API_KEY) return;
+  setSyncStatus('saving', 'Salvataggio...');
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': API_KEY },
+      body: JSON.stringify(shiftData)
+    });
+    if (!res.ok) throw new Error('Errore ' + res.status);
+    setSyncStatus('ok', 'Salvato ✓');
+  } catch(e) {
+    setSyncStatus('error', 'Errore salvataggio');
+    showToast('⚠️ Salvataggio cloud fallito');
+  }
+}
+
+// Salva con debounce (aspetta 1 sec dopo ultima modifica)
+function scheduleCloudSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  setSyncStatus('saving', 'In attesa...');
+  saveTimer = setTimeout(saveToCloud, 1000);
+}
+
+// ── DATA ACCESSORS ────────────────────────────────────────────
+function mk(y, m) { return `${y}-${m}`; }
+function getEntries(y, m, d) {
+  const key = mk(y, m);
+  if (!shiftData[key] || !shiftData[key][d]) return [];
+  const v = shiftData[key][d];
+  if (typeof v === 'string') return v === 'none' ? [] : [v];
+  return v.filter(x => x && x !== 'none');
+}
+function setEntries(y, m, d, arr) {
+  const key = mk(y, m);
+  if (!shiftData[key]) shiftData[key] = {};
+  shiftData[key][d] = arr.length ? arr : [];
+  scheduleCloudSave();
+}
+function addEntry(y, m, d, sh) {
+  const entries = getEntries(y, m, d);
+  if (entries.length >= MAX_ENTRIES) return false;
+  entries.push(sh);
+  setEntries(y, m, d, entries);
+  return true;
+}
+function removeEntry(y, m, d, idx) {
+  const entries = getEntries(y, m, d);
+  entries.splice(idx, 1);
+  setEntries(y, m, d, entries);
+}
+function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+function firstDOW(y, m) { let d = new Date(y, m-1, 1).getDay(); return d === 0 ? 6 : d - 1; }
+
+// ── VIEW SWITCHER ─────────────────────────────────────────────
+function switchView(v) {
+  currentView = v;
+  document.getElementById('monthly-wrap').style.display = v === 'month' ? 'block' : 'none';
+  document.getElementById('annual-wrap').style.display = v === 'year' ? 'block' : 'none';
+  document.getElementById('btn-month').classList.toggle('active', v === 'month');
+  document.getElementById('btn-year').classList.toggle('active', v === 'year');
+  v === 'year' ? renderYear() : render();
+}
+
+// ── COUNT HELPERS ─────────────────────────────────────────────
+function countShiftsInMonth(y, m) {
+  const counts = {}, dim = daysInMonth(y, m);
+  for (let d = 1; d <= dim; d++)
+    for (const sh of getEntries(y, m, d))
+      if (sh && sh !== 'none') counts[sh] = (counts[sh] || 0) + 1;
+  return counts;
+}
+function countShiftsInYear(y) {
+  const counts = {};
+  for (let m = 1; m <= 12; m++)
+    for (const [k, v] of Object.entries(countShiftsInMonth(y, m)))
+      counts[k] = (counts[k] || 0) + v;
+  return counts;
+}
+function renderBreakdown(counts, containerId) {
+  const el = document.getElementById(containerId);
+  const entries = Object.entries(counts).filter(([k]) => k !== 'none' && SHIFTS[k]);
+  if (!entries.length) { el.innerHTML = '<span style="font-size:12px;color:var(--text3)">Nessun turno registrato</span>'; return; }
+  entries.sort((a, b) => b[1] - a[1]);
+  el.innerHTML = entries.map(([k, n]) => {
+    const s = SHIFTS[k];
+    return `<div class="breakdown-item" style="background:${s.bg}">
+      <span class="breakdown-label" style="color:${s.text}">${s.label}</span>
+      <span class="breakdown-count" style="color:${s.text}">${n}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── MONTHLY RENDER ────────────────────────────────────────────
+function render() {
+  const y = cur.y, m = cur.m;
+  document.getElementById("month-label").textContent = `${MONTHS[m-1]} ${y}`;
+  const grid = document.getElementById("cal-grid");
+  grid.innerHTML = "";
+  const fd = firstDOW(y, m), dim = daysInMonth(y, m);
+  const today = new Date();
+  let lavoro = 0, riposi = 0, congedi = 0, ore = 0;
+
+  for (let i = 0; i < fd; i++) {
+    const e = document.createElement("div"); e.className = "day empty"; grid.appendChild(e);
+  }
+  for (let d = 1; d <= dim; d++) {
+    const entries = getEntries(y, m, d);
+    const firstSh = entries[0] || 'none';
+    const firstS = SHIFTS[firstSh] || SHIFTS.none;
+    const isToday = today.getFullYear() === y && today.getMonth() === m-1 && today.getDate() === d;
+    const div = document.createElement("div");
+    div.className = "day";
+    div.style.background = firstS.bg;
+
+    const numEl = document.createElement("div");
+    numEl.className = "day-num";
+    numEl.innerHTML = isToday
+      ? `<span class="today-dot">${d}</span>`
+      : `<span style="color:${firstS.text};opacity:0.65">${d}</span>`;
+    div.appendChild(numEl);
+
+    const tagsWrap = document.createElement("div");
+    tagsWrap.className = "day-tags";
+    entries.forEach((sh, i) => {
+      const s = SHIFTS[sh] || SHIFTS.none;
+      const tag = document.createElement("div");
+      tag.className = "shift-tag";
+      if (i === 0) {
+        tag.style.background = "rgba(0,0,0,0.09)";
+        tag.style.color = firstS.text;
+      } else {
+        tag.style.background = s.bg;
+        tag.style.color = s.text;
+        tag.style.border = "0.5px solid rgba(0,0,0,0.1)";
+      }
+      tag.textContent = s.label;
+      tagsWrap.appendChild(tag);
+    });
+    div.appendChild(tagsWrap);
+
+    for (const sh of entries) {
+      if (["ordinario","rientro","tribunale","marniga","aggProf","aggregaz","csVisite"].includes(sh)) lavoro++;
+      if (sh === "riposo" || sh === "recRiposo") riposi++;
+      if (sh === "congedo") congedi++;
+      ore += (SHIFTS[sh] || SHIFTS.none).hours;
+    }
+
+    div.addEventListener("click", () => openModal(y, m, d));
+    grid.appendChild(div);
+  }
+
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><div class="stat-n">${lavoro}</div><div class="stat-l">Giorni lavoro</div></div>
+    <div class="stat"><div class="stat-n">${riposi}</div><div class="stat-l">Riposi</div></div>
+    <div class="stat"><div class="stat-n">${congedi}</div><div class="stat-l">Congedi</div></div>
+    <div class="stat"><div class="stat-n">${ore}h</div><div class="stat-l">Ore stimate</div></div>`;
+
+  const used = new Set();
+  for (let d = 1; d <= dim; d++) for (const sh of getEntries(y, m, d)) used.add(sh);
+  document.getElementById("legend").innerHTML = [...used].map(k => {
+    const s = SHIFTS[k]; if (!s) return "";
+    return `<div class="leg"><div class="leg-dot" style="background:${s.bg}"></div>${s.label}</div>`;
+  }).join("");
+
+  renderBreakdown(countShiftsInMonth(y, m), 'breakdown-grid');
+}
+
+// ── ANNUAL RENDER ─────────────────────────────────────────────
+function renderYear() {
+  const y = cur.y;
+  document.getElementById("year-label").textContent = y;
+  const today = new Date();
+  renderBreakdown(countShiftsInYear(y), 'annual-breakdown-grid');
+  const grid = document.getElementById("annual-grid");
+  grid.innerHTML = "";
+  for (let m = 1; m <= 12; m++) {
+    const fd = firstDOW(y, m), dim = daysInMonth(y, m);
+    let html = `<div class="mini-month"><div class="mini-month-title">${MONTHS[m-1]}</div>
+      <div class="mini-dow-row"><div class="mini-dow">L</div><div class="mini-dow">M</div><div class="mini-dow">M</div><div class="mini-dow">G</div><div class="mini-dow">V</div><div class="mini-dow we">S</div><div class="mini-dow we">D</div></div>
+      <div class="mini-cal-grid">`;
+    for (let i = 0; i < fd; i++) html += `<div class="mini-day empty"></div>`;
+    for (let d = 1; d <= dim; d++) {
+      const entries = getEntries(y, m, d);
+      const sh = entries[0] || 'none';
+      const s = SHIFTS[sh] || SHIFTS.none;
+      const isT = today.getFullYear()===y && today.getMonth()===m-1 && today.getDate()===d;
+      const title = entries.length ? entries.map(k => SHIFTS[k]?.label||k).join(' + ') : '—';
+      html += `<div class="mini-day${isT?' mini-today':''}" style="background:${s.bg};color:${s.text}" title="${d} ${MONTHS[m-1]}: ${title}">${d}</div>`;
+    }
+    html += `</div></div>`;
+    grid.innerHTML += html;
+  }
+}
+
+function changeYear(dir) { cur.y += dir; renderYear(); }
+function changeMonth(dir) {
+  cur.m += dir;
+  if (cur.m < 1) { cur.m = 12; cur.y--; }
+  if (cur.m > 12) { cur.m = 1; cur.y++; }
+  render();
+}
+
+// ── MODAL ─────────────────────────────────────────────────────
+function openModal(y, m, d) {
+  modalDay = { y, m, d };
+  document.getElementById("modal-title").textContent = `${d} ${MONTHS[m-1]} ${y}`;
+  refreshModal();
+  document.getElementById("modal").style.display = "flex";
+}
+function refreshModal() {
+  const { y, m, d } = modalDay;
+  const entries = getEntries(y, m, d);
+  const full = entries.length >= MAX_ENTRIES;
+  document.getElementById("modal-subtitle").textContent = entries.length ? `${entries.length} / ${MAX_ENTRIES} voci` : 'Nessuna voce';
+  const ceEl = document.getElementById("current-entries");
+  ceEl.innerHTML = entries.length
+    ? entries.map((sh, i) => { const s = SHIFTS[sh]||SHIFTS.none;
+        return `<div class="entry-row" style="background:${s.bg}">
+          <span class="entry-num">${i+1}</span>
+          <span class="entry-label" style="color:${s.text}">${s.label}</span>
+          <button class="entry-del" style="color:${s.text}" onclick="deleteEntry(${i})">✕</button>
+        </div>`; }).join('')
+    : '<div class="no-entries">Nessuna voce aggiunta</div>';
+  document.getElementById("add-section-label").textContent = full ? `Aggiungi voce (max ${MAX_ENTRIES} raggiunto)` : 'Aggiungi voce';
+  document.getElementById("shift-grid").innerHTML = Object.entries(SHIFTS).filter(([k]) => k !== 'none').map(([k, v]) =>
+    `<button class="shift-opt${full?' disabled':''}" ${full?'disabled':''}
+      style="background:${v.bg};color:${v.text}"
+      onmouseenter="showInfo('${k}')" onmouseleave="clearInfo()"
+      onclick="${full?'':` addEntry_modal('${k}')`}">${v.label}</button>`
+  ).join('');
+  clearInfo();
+}
+function deleteEntry(idx) {
+  removeEntry(modalDay.y, modalDay.m, modalDay.d, idx);
+  refreshModal(); render();
+}
+function addEntry_modal(sh) {
+  const ok = addEntry(modalDay.y, modalDay.m, modalDay.d, sh);
+  if (!ok) { showToast(`Massimo ${MAX_ENTRIES} voci per giorno`); return; }
+  refreshModal(); render();
+  showToast(`"${SHIFTS[sh].label}" aggiunto ✓`);
+}
+function showInfo(k) {
+  const s = SHIFTS[k];
+  document.getElementById("modal-time").textContent = s.time;
+  document.getElementById("modal-hours").textContent = s.hours > 0 ? s.hours + "h" : "—";
+}
+function clearInfo() {
+  document.getElementById("modal-time").textContent = "—";
+  document.getElementById("modal-hours").textContent = "—";
+}
+function closeModal() { document.getElementById("modal").style.display = "none"; }
+document.getElementById("modal").addEventListener("click", function(e) { if (e.target === this) closeModal(); });
+
+// ── PATTERN ───────────────────────────────────────────────────
+function applyPattern() {
+  const raw = document.getElementById("pattern-input").value.trim();
+  if (!raw) return;
+  const valid = raw.split(",").map(s => s.trim().toLowerCase()).filter(p => SHIFTS[p] && p !== 'none');
+  if (!valid.length) { showToast("Pattern non valido"); return; }
+  const y = cur.y, m = cur.m, dim = daysInMonth(y, m);
+  if (!shiftData[mk(y,m)]) shiftData[mk(y,m)] = {};
+  for (let d = 1; d <= dim; d++) shiftData[mk(y,m)][d] = [valid[(d-1) % valid.length]];
+  scheduleCloudSave(); render(); showToast("Pattern applicato al mese");
+}
+function applyPatternYear() {
+  const raw = document.getElementById("pattern-input").value.trim();
+  if (!raw) return;
+  const valid = raw.split(",").map(s => s.trim().toLowerCase()).filter(p => SHIFTS[p] && p !== 'none');
+  if (!valid.length) { showToast("Pattern non valido"); return; }
+  let idx = 0;
+  for (let m = 1; m <= 12; m++) {
+    const dim = daysInMonth(cur.y, m);
+    if (!shiftData[mk(cur.y,m)]) shiftData[mk(cur.y,m)] = {};
+    for (let d = 1; d <= dim; d++) { shiftData[mk(cur.y,m)][d] = [valid[idx % valid.length]]; idx++; }
+  }
+  scheduleCloudSave(); render(); showToast("Pattern applicato a tutto il " + cur.y);
+}
+
+// ── TOAST ─────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+loadConfig();
+if (BIN_ID && API_KEY) {
+  document.getElementById('setup-banner').classList.add('hidden');
+  document.getElementById('input-bin-id').value = BIN_ID;
+  document.getElementById('input-api-key').value = API_KEY;
+  loadFromCloud();
+} else {
+  render();
+}
+</script>
+</body></html>
